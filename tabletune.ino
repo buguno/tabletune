@@ -4,6 +4,22 @@
 
 Adafruit_MPU6050 mpu;
 
+struct PitchRoll {
+  float pitch;
+  float roll;
+};
+
+PitchRoll calculatePitchAndRoll(float accel_x, float accel_y, float accel_z) {
+  PitchRoll result;
+  // Pitch: Rotation around the Y-axis
+  result.pitch = atan2(-accel_x, sqrt(accel_y * accel_y + accel_z * accel_z)) * 180.0 / PI;
+
+  // Roll: Rotation around the X-axis
+  result.roll = atan2(accel_y, accel_z) * 180.0 / PI;
+
+  return result;
+}
+
 void setup(void) {
   Serial.begin(115200);
 
@@ -50,6 +66,15 @@ void loop() {
   Serial.print(",");
   Serial.print("AccelZ:");
   Serial.print(a.acceleration.z);
+  Serial.println("");
+
+  PitchRoll pr = calculatePitchAndRoll(a.acceleration.x, a.acceleration.y, a.acceleration.z);
+
+  Serial.print("Pitch:");
+  Serial.print(pr.pitch);
+  Serial.print(",");
+  Serial.print("Roll:");
+  Serial.print(pr.roll);
   Serial.println("");
 
   delay(100);
