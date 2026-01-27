@@ -1,8 +1,17 @@
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
 #include <Wire.h>
+#include <SD.h>
 
 Adafruit_MPU6050 mpu;
+File dataFile;  // object responsible for writing/reading the SD card
+
+const int chipSelect = D8; // changed to D8 (GPIO15) to avoid I2C conflict on D2/D1
+const int BUFFER_SIZE = 10;
+
+bool sdCardOk = true;
+String dataBuffer = "";
+int bufferCount = 0;
 
 struct PitchRoll {
   float pitch;
@@ -50,6 +59,14 @@ void setup(void) {
 
   Serial.println("");
   delay(100);
+
+  // if the SD card is not found or not initialized, the code should not proceed
+  if (!SD.begin(chipSelect)) {
+    Serial.println("Error: SD card not found or not initialized");
+    sdCardOk = false;
+    return;
+  }
+  delay(3000);
 }
 
 void loop() {
@@ -77,5 +94,31 @@ void loop() {
   Serial.print(pr.roll);
   Serial.println("");
 
-  delay(100);
+  // add the data to the buffer
+  dataBuffer += String(a.acceleration.x) + ";" +
+                String(a.acceleration.y) + ";" +
+                String(a.acceleration.z) + ";" +
+                String(pr.pitch) + ";" +
+                String(pr.roll) + "\n";
+
+  bufferCount++;
+
+  // if bufferCount is greater than or equal to BUFFER_SIZE, save the buffer to the SD card
+  if (bufferCount >= BUFFER_SIZE) {
+    if (sdCardOk) {
+      dataFile = SD.open("mpu6050.csv", FILE_WRITE);
+      if (dataFile) {
+        dataFile.print(dataBuffer);
+        dataFile.close();
+        Serial.println("Buffer saved to SD card.");
+      } else {
+        Serial.println("Error: Failed to open file for writing");
+      }
+    }
+    // reset the buffer and the counter
+    dataBuffer = "";
+    bufferCount = 0;
+  }
+
+  delay(200);
 }
